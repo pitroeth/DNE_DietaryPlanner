@@ -3,7 +3,7 @@
 const express = require("express");
 const path = require("path");
 //TODO: create or have an AI model generate fake data to use for the prototype
-const { foods } = require("./data/foods");
+const { foods } = require("./foods");
 
 const app = express();
 const PORT = 4000;
