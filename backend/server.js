@@ -2,7 +2,7 @@
 //Backend written by Ethan Pitroff
 const express = require("express");
 const path = require("path");
-//TODO: create or have an AI model generate fake data to use for the prototype
+// fake food data for this prototype
 const { foods } = require("./foods");
 
 const app = express();
@@ -15,13 +15,17 @@ app.use(express.json());
 app.get("/api/foods/search", (req, res) => {
     const search = (req.query.search ?? "").toString().trim().toLowerCase();
     if (!search) {
-        //TODO write error
+        return res.status(400).json({ error: "Search request cannot be empty"});
     }
     const results = foods.filter((food) => food.name.toLowerCase().includes(search));
     res.json({ search, count: results.length, results});
 });
 
-//TODO error handling
+//404 unknown route
+app.use((req, res) => {
+    res.status(404).json({ error: "Route not found, " + req.method + " " + req.originalUrl });
+});
+
 
 //start
 app.listen(PORT, () => {
