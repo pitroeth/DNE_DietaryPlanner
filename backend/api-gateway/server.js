@@ -27,7 +27,7 @@ const ROUTES = [
     { prefix: "/favorites", service: "user-data-service" },
     { prefix: "/plan", service: "user-data-service" },
     { prefix: "/preferences", service: "user-data-service" },
-    { prefix: "/chat", service: "ai-service" },
+    { prefix: "/ai", service: "ai-service" },
 ];
 
 //internal key the gateway sends to every service, stays on the server and doesn't get sent to the browser
@@ -36,7 +36,7 @@ if (!INTERNAL_API_KEY) {
     console.warn("WARNING: INTERNAL_API_KEY is not set. The services will answer 401");
 }
 const SERVICE_TIMEOUT_MS = Number(process.env.SERVICE_TIMEOUT_MS) || 10000;
-const AI_TIMEOUT_MS = Number(process.env.AI_TIMEOUT_MS) || 30000;
+const AI_TIMEOUT_MS = Number(process.env.AI_TIMEOUT_MS) || 60000;
 
 //SwaggerUI at /docs for API documentation
 const openApiSpec = YAML.parse(fs.readFileSync(path.join(__dirname, "openapi.yaml"), "utf8"));
@@ -147,6 +147,10 @@ app.use("/api", async (req, res, next) => {
         const contentType = response.headers.get("content-type");
         if (contentType) {
             res.set("Content-Type", contentType);
+        }
+        const retryAfter = response.headers.get("retry-after");
+        if (retryAfter) {
+            res.set("Retry-After", retryAfter);
         }
         res.status(response.status).send(body);
     } catch (err) {
