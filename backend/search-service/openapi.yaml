@@ -1,0 +1,288 @@
+openapi: 3.0.3
+info:
+  title: Nutrition Tracker Search Service
+  version: 1.0.0
+  description:
+    Internal service that finds foods. It gets them from USDA FoodData Central
+    (Foundation and SR Legacy foods only, so every value is per 100 g) and caches
+    every result in its own SQLite database.
+    The React app never calls this service. It goes through the API Gateway
+    ("/api/foods/..."), which adds the "x-api-key" header. Other services
+    (user-data-service, ai-service) call it directly with the same header.
+    The gateway paths start with "/api". These do not.
+servers:
+  - url: http://localhost:4001
+tags:
+  - name: Health
+    description: Service status
+  - name: Foods
+    description: Search and food details
+security:
+  - InternalApiKey: []
+
+paths:
+  /health:
+    get:
+      tags: [Health]
+      summary: Check that the service is running
+      description: Public. No API key needed.
+      security: []
+      responses:
+        "200":
+          description: The service is running
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: ok
+                  service:
+                    type: string
+                    example: search-service
+
+  /foods/search:
+    get:
+      tags: [Foods]
+      summary: Search foods by keyword
+      description:
+        Searches USDA FoodData Central for Foundation and SR Legacy foods. Every word
+        you enter must appear in the food's name. At most 25 foods are returned, in
+        USDA's relevance order. A search is cached for 24 hours; cached searches still
+        work when USDA is down.
+      parameters:
+        - name: search
+          in: query
+          required: true
+          description: Words to look for in the food name (not case sensitive, 100 characters or fewer)
+          schema:
+            type: string
+            maxLength: 100
+          example: chicken breast
+      responses:
+        "200":
+          description: Matching foods (an empty list if nothing matches)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FoodList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
+  /foods/featured:
+    get:
+      tags: [Foods]
+      summary: Get the featured foods
+      description: The top USDA result for six common foods (chicken breast, salmon, greek yogurt, brown rice, lentils, apple).
+      responses:
+        "200":
+          description: Featured foods
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FoodList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
+  /foods/{foodId}:
+    get:
+      tags: [Foods]
+      summary: Get full details for one food
+      description:
+        Used by the gateway for the food details view, and by user-data-service to save a
+        food's name and calories. Returns 404 for an unknown ID, and also for a food that
+        is not a Foundation or SR Legacy food
+      parameters:
+        - name: foodId
+          in: path
+          required: true
+          description: USDA FoodData Central ID (fdcId)
+          schema:
+            type: integer
+          example: 171477
+      responses:
+        "200":
+          description: The food
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Food"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
+  /recommendations:
+    get:
+      tags: [Foods]
+      summary: Get foods that fit a calorie limit and diet
+      description:
+        Both filters are optional. Results are ordered best fit first (most protein per
+        100 g), at most 10. Suggestions come from a starter set of common whole foods
+        (chicken, salmon, lentils, tofu, and so on), not from all of USDA. Diet tags are
+        estimated from the USDA food category and protein content, so do not rely on
+        them for allergies.
+        This service does not know the user's settings. The caller passes them in
+        (the gateway and ai-service read the user's preferences from user-data-service).
+      parameters:
+        - name: maxCalories
+          in: query
+          required: false
+          description: Only foods with at most this many calories per 100 g
+          schema:
+            type: number
+            exclusiveMinimum: true
+            minimum: 0
+          example: 150
+        - name: diet
+          in: query
+          required: false
+          description: Only foods tagged with this diet
+          schema:
+            type: string
+            enum: [vegetarian, vegan, high-protein]
+          example: vegetarian
+      responses:
+        "200":
+          description: Recommended foods, best fit first
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FoodList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
+components:
+  securitySchemes:
+    InternalApiKey:
+      type: apiKey
+      in: header
+      name: x-api-key
+      description: Shared secret between the services (INTERNAL_API_KEY in each service's .env)
+
+  responses:
+    BadRequest:
+      description: The request is invalid
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error: "Missing required query parameter 'search'."
+    Unauthorized:
+      description: The x-api-key header is missing or wrong
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error: "Missing or invalid API key."
+    NotFound:
+      description: The food does not exist
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error: "Food '999' was not found."
+    TooManyRequests:
+      description: USDA is rate limiting us
+      headers:
+        Retry-After:
+          description: Seconds to wait before trying again (when USDA provides it)
+          schema:
+            type: integer
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error: "The USDA food database rate limit was reached. Try again later."
+    ServiceUnavailable:
+      description: USDA could not be reached, timed out, or rejected our key
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error: "The USDA food database is unavailable."
+
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
+          example: Something went wrong.
+
+    Food:
+      type: object
+      description: Nutrition values are per 100 g.
+      properties:
+        foodId:
+          type: integer
+          example: 171477
+        name:
+          type: string
+          example: Chicken, broilers or fryers, breast, meat only, cooked, roasted
+        dataType:
+          type: string
+          enum: [Foundation, SR Legacy]
+          example: SR Legacy
+        category:
+          type: string
+          example: Poultry Products
+        caloriesPer100g:
+          type: number
+          example: 165
+        proteinPer100g:
+          type: number
+          example: 31
+        fatPer100g:
+          type: number
+          example: 3.6
+        carbsPer100g:
+          type: number
+          example: 0
+        dietTags:
+          type: array
+          description: Estimated from the USDA category and protein content. Not reliable for allergies.
+          items:
+            type: string
+            enum: [vegetarian, vegan, high-protein]
+          example: [high-protein]
+
+    FoodList:
+      type: object
+      properties:
+        count:
+          type: integer
+          example: 1
+        results:
+          type: array
+          items:
+            $ref: "#/components/schemas/Food"

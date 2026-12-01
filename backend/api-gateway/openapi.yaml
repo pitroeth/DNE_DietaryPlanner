@@ -12,6 +12,7 @@ info:
     response unchanged.
 servers:
   - url: http://localhost:4000
+security: []
 tags:
   - name: Health
     description: Service status
@@ -50,14 +51,20 @@ paths:
     get:
       tags: [Foods]
       summary: Search foods by keyword
+      description:
+        Searches USDA FoodData Central. Only Foundation and SR Legacy foods are searched,
+        because their nutrition values are per 100 g. Packaged (Branded) foods are not
+        included. Every word you enter must appear in the food's name. At most 25 foods
+        are returned, in USDA's relevance order. Results are cached for 24 hours.
       parameters:
         - name: search
           in: query
           required: true
-          description: Keyword matched against the food name (not case sensitive)
+          description: Words to look for in the food name (not case sensitive, 100 characters or fewer)
           schema:
             type: string
-          example: chicken
+            maxLength: 100
+          example: chicken breast
       responses:
         "200":
           description: Matching foods (an empty list if nothing matches)
@@ -78,6 +85,7 @@ paths:
     get:
       tags: [Foods]
       summary: Get the featured foods
+      description: Six common foods (chicken breast, salmon, greek yogurt, brown rice, lentils, apple), looked up in USDA.
       responses:
         "200":
           description: Featured foods
@@ -85,8 +93,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/FoodList"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "502":
           $ref: "#/components/responses/BadGateway"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
 
   /api/foods/recent:
     get:
@@ -107,6 +119,7 @@ paths:
     get:
       tags: [Foods]
       summary: Get full details for one food
+      description: Returns 404 for an unknown ID, and also for a food that is not a Foundation or SR Legacy food.
       parameters:
         - $ref: "#/components/parameters/FoodId"
       responses:
@@ -131,6 +144,28 @@ paths:
     get:
       tags: [Foods]
       summary: Get foods that fit the user's calorie goal and diet
+      description:
+        Both filters are optional. Results are ordered best fit first (most protein per 100 g).
+        Suggestions come from a starter set of common whole foods (chicken, salmon, lentils,
+        tofu, and so on), not from all of USDA. Diet tags are estimated from the USDA food
+        category and protein content, so do not rely on them for allergies.
+      parameters:
+        - name: maxCalories
+          in: query
+          required: false
+          description: Only foods with at most this many calories per 100 g
+          schema:
+            type: integer
+            minimum: 1
+          example: 150
+        - name: diet
+          in: query
+          required: false
+          description: Only foods tagged with this diet
+          schema:
+            type: string
+            enum: [vegetarian, vegan, high-protein]
+          example: vegetarian
       responses:
         "200":
           description: Recommended foods, best fit first
@@ -138,8 +173,14 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/FoodList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "502":
           $ref: "#/components/responses/BadGateway"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
 
   /api/favorites:
     get:
@@ -338,9 +379,9 @@ paths:
       description:
         The AI agent reads the user's plan and the food data, then adds and removes
         planner entries directly to do what the user asked. It only changes the current
-        week, and it reports every change it made so the UI can show them and the user 
-        can remove anything they don't want. The reply is structured JSON and lists the 
-        tools the agent used. If the AI service is down, only this endpoint fails (502). 
+        week, and it reports every change it made so the UI can show them and the user
+        can remove anything they don't want. The reply is structured JSON and lists the
+        tools the agent used. If the AI service is down, only this endpoint fails (502).
         The rest of the app keeps working
       requestBody:
         required: true
@@ -474,9 +515,10 @@ components:
           example: 171477
         name:
           type: string
-          example: Chicken breast, roasted
+          example: Chicken, broilers or fryers, breast, meat only, cooked, roasted
         dataType:
           type: string
+          enum: [Foundation, SR Legacy]
           example: SR Legacy
         category:
           type: string
@@ -495,9 +537,11 @@ components:
           example: 0
         dietTags:
           type: array
+          description: Estimated from the USDA category and protein content. Not reliable for allergies.
           items:
             type: string
-          example: [high-protein, gluten-free]
+            enum: [vegetarian, vegan, high-protein]
+          example: [high-protein]
 
     FoodList:
       type: object
@@ -707,3 +751,7 @@ components:
           items:
             type: string
           example: [search_foods, get_plan, add_plan_entry]
+        aiGenerated:
+          type: boolean
+          description: Always true. The UI uses it to label AI content.
+          enum: [true]
