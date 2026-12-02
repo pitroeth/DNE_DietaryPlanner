@@ -1,6 +1,4 @@
-#All AI features listed here are temporary placeholders until Nathan creates the actual service
-#just a rough idea of what they might do
-#Written by Ethan Pitroff
+#Written by Ethan Pitroff. The AI Planner section (/api/ai/plan and the Ai* schemas) was updated to match the ai-service.
 openapi: 3.0.3
 info:
   title: Nutrition Tracker API Gateway
@@ -25,7 +23,7 @@ tags:
   - name: Preferences
     description: Calorie goal and diet settings (user-data-service)
   - name: AI Planner
-    description: AI agent that adds and removes planner entries (ai-service)
+    description: AI agent that proposes a weekly meal plan from real food data (ai-service)
 
 paths:
   /api/health:
@@ -375,14 +373,14 @@ paths:
   /api/ai/plan:
     post:
       tags: [AI Planner]
-      summary: Ask the AI to change the weekly planner
+      summary: Ask the AI to plan meals for a week
       description:
-        The AI agent reads the user's plan and the food data, then adds and removes
-        planner entries directly to do what the user asked. It only changes the current
-        week, and it reports every change it made so the UI can show them and the user
-        can remove anything they don't want. The reply is structured JSON and lists the
-        tools the agent used. If the AI service is down, only this endpoint fails (502).
-        The rest of the app keeps working
+        The AI agent calls tools (search_foods, get_recommendations, get_food, get_preferences)
+        that read from the search-service and user-data-service, then returns a structured meal
+        plan. It does not change the planner. The UI shows the plan and the user decides what to
+        keep. Every food in the answer is a real record (foodId) and all calories are calculated
+        from that record, not by the AI. The reply lists the tools the agent used. If the AI
+        service is down, only this endpoint fails (502) and the rest of the app keeps working.
       requestBody:
         required: true
         content:
@@ -391,7 +389,7 @@ paths:
               $ref: "#/components/schemas/AiPlanRequest"
       responses:
         "200":
-          description: What the AI did (changes is empty if nothing needed to change)
+          description: The AI's meal plan (meals is empty if the request was not about food)
           content:
             application/json:
               schema:
@@ -704,54 +702,128 @@ components:
         weekStart:
           type: string
           format: date
-          description: The Sunday that starts the week the AI may change
+          description: The Sunday that starts the week the AI plans for
           example: "2026-11-29"
-
-    AiChange:
-      type: object
-      description: One change the AI made to the planner.
-      required: [action, foodId, name, date]
-      properties:
-        action:
-          type: string
-          enum: [added, removed]
-        entryId:
+        calorieGoal:
           type: integer
-          description: The planner entry that was created or removed
-          example: 51
+          minimum: 500
+          maximum: 10000
+          description: Optional. If left out, the AI reads the saved preferences through the user-data-service.
+          example: 2000
+        dietType:
+          type: string
+          maxLength: 30
+          description: Optional. Overrides the saved diet type.
+          example: vegetarian
+        exclusions:
+          type: array
+          maxItems: 10
+          items:
+            type: string
+            maxLength: 40
+          description: Optional. Foods to avoid.
+          example: [peanuts]
+
+    AiMealItem:
+      type: object
+      description: One food in a planned meal. Name and nutrition come from the food database, not from the AI.
+      required: [foodId, name, grams, calories, protein, fat, carbs]
+      properties:
         foodId:
           type: integer
+          description: USDA food ID. The UI can load the full food with GET /api/foods/{foodId}.
           example: 171477
         name:
           type: string
-          example: Lentils, cooked
+          example: Chicken, broilers or fryers, breast, meat only, cooked, roasted
+        grams:
+          type: number
+          example: 150
+        calories:
+          type: number
+          example: 248
+        protein:
+          type: number
+          example: 46.5
+        fat:
+          type: number
+          example: 5.4
+        carbs:
+          type: number
+          example: 0
+        note:
+          type: string
+          description: Short reason from the AI (AI-generated text)
+          example: Lean protein to anchor the dinner
+
+    AiMeal:
+      type: object
+      required: [date, mealType, items, totalCalories]
+      properties:
         date:
           type: string
           format: date
-          example: "2026-12-01"
-        grams:
+          example: "2026-11-30"
+        mealType:
+          type: string
+          enum: [breakfast, lunch, dinner, snack]
+        totalCalories:
           type: number
-          description: Only present when action is "added"
-          example: 200
+          example: 520
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AiMealItem"
+
+    AiDailyTotal:
+      type: object
+      required: [date, calories]
+      properties:
+        date:
+          type: string
+          format: date
+          example: "2026-11-30"
+        calories:
+          type: number
+          example: 520
 
     AiPlanResponse:
       type: object
-      required: [summary, changes, toolsUsed, aiGenerated]
+      required: [summary, meals, dailyTotals, warnings, toolsUsed, aiGenerated, mode]
       properties:
         summary:
           type: string
-          example: Added three vegetarian dinners that keep each day under your 2000-calorie goal.
-        changes:
+          description: AI-generated text
+          example: Three dinners built from lean proteins and whole grains.
+        meals:
           type: array
           items:
-            $ref: "#/components/schemas/AiChange"
+            $ref: "#/components/schemas/AiMeal"
+        dailyTotals:
+          type: array
+          description: Calories per planned day, calculated by the service from the food data
+          items:
+            $ref: "#/components/schemas/AiDailyTotal"
+        calorieGoal:
+          type: integer
+          description: The daily goal that was used, if one was known
+          example: 2000
+        warnings:
+          type: array
+          description: Problems the service found and fixed, such as an item removed because it did not come from the food database
+          items:
+            type: string
         toolsUsed:
           type: array
           description: The tools the agent called, so the UI can show how the answer was produced
           items:
             type: string
-          example: [search_foods, get_plan, add_plan_entry]
+          example: [get_preferences, get_recommendations, search_foods]
         aiGenerated:
           type: boolean
           description: Always true. The UI uses it to label AI content.
           enum: [true]
+        mode:
+          type: string
+          enum: [live, mock]
+          description: '"mock" means AI_MODE=mock was used and Groq was not called.'
