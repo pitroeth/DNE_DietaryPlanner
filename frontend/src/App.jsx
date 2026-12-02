@@ -1,8 +1,9 @@
 //TCSS 460 Group 3 Phase 2 - React frontend
 import { useState } from "react";
+import AiPlanner from "./AiPlanner.jsx";
 
 // Flow: User -> React (this component) -> GET /api/foods/search?search= -> Express -> React displays results
-export default function App() {
+function SearchPage() {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState([]);
   const [count, setCount] = useState(0);
@@ -97,5 +98,32 @@ export default function App() {
         ))}
       </div>
     </div>
+  );
+}
+
+export default function App() {
+  const [tab, setTab] = useState("search");
+  return (
+    <>
+      <nav className="tabs" aria-label="Sections">
+        <button type="button" className={tab === "search" ? "tab active" : "tab"} onClick={() => setTab("search")}>
+          Search
+        </button>
+        <button type="button" className={tab === "ai" ? "tab active" : "tab"} onClick={() => setTab("ai")}>
+          AI Planner
+        </button>
+      </nav>
+      {tab === "search" ? (
+        <SearchPage />
+      ) : (
+        <div className="page">
+          <header>
+            <h1>AI Meal Planner</h1>
+            <p>Describe what you want and the AI plans meals using real foods from the database.</p>
+          </header>
+          <AiPlanner />
+        </div>
+      )}
+    </>
   );
 }
