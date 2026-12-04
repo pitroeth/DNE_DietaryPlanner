@@ -1,0 +1,615 @@
+openapi: 3.0.3
+info:
+  title: Nutrition Tracker User Data Service
+  version: 1.0.0
+  description:
+    Internal service that stores the user's favorites, weekly meal planner, preferences and
+    recently viewed foods in its own SQLite database. The React app never calls this service. 
+    It goes through the API Gateway (`/api/...`), which adds the `x-api-key` header. The ai-service 
+    calls `GET /preferences` directly with the same header. The gateway paths start with `/api`. 
+    These do not. When a food is saved (favorite, planner entry, recently viewed) this service 
+    asks the search-service for it, so a made-up food ID is rejected, and keeps a copy of the food's
+    name and calories. Lists keep working even if the search-service is down. Only saving
+    something new needs it.
+servers:
+  - url: http://localhost:4002
+tags:
+  - name: Health
+    description: Service status
+  - name: Foods
+    description: Recently viewed foods
+  - name: Favorites
+    description: Saved foods
+  - name: Planner
+    description: Weekly meal planner
+  - name: Preferences
+    description: Calorie goal and diet settings
+security:
+  - InternalApiKey: []
+
+paths:
+  /health:
+    get:
+      operationId: getHealth
+      tags: [Health]
+      summary: Check that the service is running
+      description: Public. No API key needed.
+      security: []
+      responses:
+        "200":
+          description: The service is running
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: ok
+                  service:
+                    type: string
+                    example: user-data-service
+
+  /foods/recent:
+    get:
+      operationId: getRecentFoods
+      tags: [Foods]
+      summary: Get recently viewed foods
+      description: The 10 most recently viewed foods, newest first. Each is a saved copy of the food.
+      responses:
+        "200":
+          description: Recently viewed foods
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FoodList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    post:
+      operationId: addRecentFood
+      tags: [Foods]
+      summary: Record that the user viewed a food
+      description:
+        The UI calls this when the user opens a food. Viewing a food again moves it to the top.
+        Only the newest 10 are kept. The food is looked up in the search-service first.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FoodIdInput"
+      responses:
+        "200":
+          description: The food that was recorded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Food"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
+  /favorites:
+    get:
+      operationId: listFavorites
+      tags: [Favorites]
+      summary: List saved favorites
+      description: Newest first.
+      responses:
+        "200":
+          description: The user's favorites
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  count:
+                    type: integer
+                    example: 1
+                  results:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Favorite"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    post:
+      operationId: addFavorite
+      tags: [Favorites]
+      summary: Save a food to favorites
+      description: Saving a food that is already a favorite is not an error. It returns the existing favorite with 200.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FoodIdInput"
+      responses:
+        "200":
+          description: The food was already a favorite
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Favorite"
+        "201":
+          description: Favorite created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Favorite"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
+  /favorites/{foodId}:
+    delete:
+      operationId: removeFavorite
+      tags: [Favorites]
+      summary: Remove a food from favorites
+      parameters:
+        - $ref: "#/components/parameters/FoodId"
+      responses:
+        "204":
+          description: Removed (no body)
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /plan:
+    get:
+      operationId: getPlan
+      tags: [Planner]
+      summary: Get the planned foods for one week
+      description: Entries are ordered by date, then in the order they were added.
+      parameters:
+        - $ref: "#/components/parameters/WeekStart"
+      responses:
+        "200":
+          description: Every planner entry in the week
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Plan"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /plan/summary:
+    get:
+      operationId: getPlanSummary
+      tags: [Planner]
+      summary: Weekly calorie totals compared with the goal
+      description:
+        Totals each of the 7 days (days with nothing planned are 0) and compares the week with
+        the saved daily calorie goal times 7.
+      parameters:
+        - $ref: "#/components/parameters/WeekStart"
+      responses:
+        "200":
+          description: Daily and weekly totals
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlanSummary"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /plan/entries:
+    post:
+      operationId: addPlanEntry
+      tags: [Planner]
+      summary: Add a food to a day
+      description:
+        The AI planner does not save anything itself. The UI sends each item the user chooses
+        to keep from an AI plan to this endpoint.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PlanEntryInput"
+      responses:
+        "201":
+          description: Entry created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlanEntry"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
+  /plan/entries/{entryId}:
+    put:
+      operationId: updatePlanEntry
+      tags: [Planner]
+      summary: Change an entry's amount or day
+      parameters:
+        - $ref: "#/components/parameters/EntryId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PlanEntryUpdate"
+      responses:
+        "200":
+          description: Updated entry
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlanEntry"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      operationId: removePlanEntry
+      tags: [Planner]
+      summary: Remove an entry from the plan
+      parameters:
+        - $ref: "#/components/parameters/EntryId"
+      responses:
+        "204":
+          description: Removed (no body)
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /preferences:
+    get:
+      operationId: getPreferences
+      tags: [Preferences]
+      summary: Get the calorie goal and diet settings
+      description:
+        A new database starts with 2000 calories, diet type `none` and no exclusions, so this
+        always returns something. The ai-service calls this endpoint too.
+      responses:
+        "200":
+          description: The user's preferences
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Preferences"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    put:
+      operationId: updatePreferences
+      tags: [Preferences]
+      summary: Replace the calorie goal and diet settings
+      description: All three settings are replaced. `exclusions` is optional and becomes an empty list when left out.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Preferences"
+      responses:
+        "200":
+          description: Saved preferences
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Preferences"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+components:
+  securitySchemes:
+    InternalApiKey:
+      type: apiKey
+      in: header
+      name: x-api-key
+      description: Shared secret between the services (INTERNAL_API_KEY in each service's .env)
+
+  parameters:
+    FoodId:
+      name: foodId
+      in: path
+      required: true
+      description: USDA FoodData Central food ID
+      schema:
+        type: integer
+        minimum: 1
+      example: 171477
+    EntryId:
+      name: entryId
+      in: path
+      required: true
+      schema:
+        type: integer
+        minimum: 1
+      example: 45
+    WeekStart:
+      name: weekStart
+      in: query
+      required: true
+      description: The Sunday that starts the week (YYYY-MM-DD)
+      schema:
+        type: string
+        format: date
+      example: "2026-11-22"
+
+  responses:
+    BadRequest:
+      description: The request was invalid (missing or wrong field, parameter, or body)
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error: "'grams' must be a number between 1 and 10000."
+    Unauthorized:
+      description: The x-api-key header is missing or wrong
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error: "Missing or invalid API key."
+    NotFound:
+      description: The food or planner entry does not exist
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error: "Planner entry '999' was not found."
+    TooManyRequests:
+      description: The food database (USDA, through the search-service) is rate limiting us
+      headers:
+        Retry-After:
+          description: Seconds to wait before trying again (when provided)
+          schema:
+            type: integer
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error: "The food database rate limit was reached. Try again later."
+    ServiceUnavailable:
+      description: The search-service could not be reached or failed
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error: "The search-service could not be reached."
+
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
+          example: Something went wrong.
+
+    FoodIdInput:
+      type: object
+      required: [foodId]
+      properties:
+        foodId:
+          type: integer
+          minimum: 1
+          example: 171477
+
+    Food:
+      type: object
+      description: A saved copy of a food. Nutrition values are per 100 g.
+      properties:
+        foodId:
+          type: integer
+          example: 171477
+        name:
+          type: string
+          example: Chicken, broilers or fryers, breast, meat only, cooked, roasted
+        dataType:
+          type: string
+          example: SR Legacy
+        category:
+          type: string
+          example: Poultry Products
+        caloriesPer100g:
+          type: number
+          example: 165
+        proteinPer100g:
+          type: number
+          example: 31
+        fatPer100g:
+          type: number
+          example: 3.6
+        carbsPer100g:
+          type: number
+          example: 0
+        dietTags:
+          type: array
+          items:
+            type: string
+          example: [high-protein]
+
+    FoodList:
+      type: object
+      properties:
+        count:
+          type: integer
+          example: 1
+        results:
+          type: array
+          items:
+            $ref: "#/components/schemas/Food"
+
+    Favorite:
+      type: object
+      properties:
+        favoriteId:
+          type: integer
+          example: 12
+        foodId:
+          type: integer
+          example: 171477
+        name:
+          type: string
+          example: Chicken, broilers or fryers, breast, meat only, cooked, roasted
+        caloriesPer100g:
+          type: number
+          example: 165
+        savedAt:
+          type: string
+          format: date-time
+          example: "2026-11-29T12:30:00.000Z"
+
+    PlanEntryInput:
+      type: object
+      required: [foodId, date, grams]
+      properties:
+        foodId:
+          type: integer
+          minimum: 1
+          example: 171477
+        date:
+          type: string
+          format: date
+          example: "2026-11-24"
+        grams:
+          type: number
+          minimum: 1
+          maximum: 10000
+          example: 150
+
+    PlanEntryUpdate:
+      type: object
+      description: Send at least one field.
+      properties:
+        date:
+          type: string
+          format: date
+          example: "2026-11-25"
+        grams:
+          type: number
+          minimum: 1
+          maximum: 10000
+          example: 200
+
+    PlanEntry:
+      type: object
+      properties:
+        entryId:
+          type: integer
+          example: 45
+        foodId:
+          type: integer
+          example: 171477
+        name:
+          type: string
+          example: Chicken, broilers or fryers, breast, meat only, cooked, roasted
+        date:
+          type: string
+          format: date
+          example: "2026-11-24"
+        grams:
+          type: number
+          example: 150
+        calories:
+          type: number
+          description: caloriesPer100g x grams / 100, rounded to a whole number
+          example: 248
+
+    Plan:
+      type: object
+      properties:
+        weekStart:
+          type: string
+          format: date
+          example: "2026-11-22"
+        entries:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlanEntry"
+
+    PlanSummary:
+      type: object
+      properties:
+        weekStart:
+          type: string
+          format: date
+          example: "2026-11-22"
+        calorieGoalPerDay:
+          type: integer
+          example: 2000
+        dailyTotals:
+          type: object
+          description: Calories for each of the 7 days
+          additionalProperties:
+            type: number
+          example:
+            "2026-11-22": 1850
+            "2026-11-23": 2100
+            "2026-11-24": 0
+        totalCalorieIntake:
+          type: number
+          example: 3950
+        weeklyGoal:
+          type: integer
+          description: calorieGoalPerDay x 7
+          example: 14000
+        differenceFromGoal:
+          type: number
+          description: totalCalorieIntake minus weeklyGoal
+          example: -10050
+
+    Preferences:
+      type: object
+      required: [calorieGoal, dietType]
+      properties:
+        calorieGoal:
+          type: integer
+          minimum: 500
+          maximum: 10000
+          description: Calories per day
+          example: 2000
+        dietType:
+          type: string
+          enum: [none, vegetarian, vegan, high-protein]
+          example: vegetarian
+        exclusions:
+          type: array
+          maxItems: 10
+          items:
+            type: string
+            maxLength: 40
+          example: [peanuts, shellfish]

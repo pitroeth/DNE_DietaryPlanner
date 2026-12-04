@@ -2,7 +2,11 @@
 //Backend written by Ethan Pitroff
 
 require("dotenv").config();
+const fs = require("fs");
+const path = require("path");
 const express = require("express");
+const swaggerUi = require("swagger-ui-express");
+const YAML = require("yaml");
 
 // Stop early with a clear message instead of failing on the first search
 if (!process.env.USDA_API_KEY) {
@@ -27,6 +31,10 @@ const DIET_OPTIONS = ["vegetarian", "vegan", "high-protein"];
 app.get("/health", (req, res) => {
     res.json({ status: "ok", service: "search-service" });
 });
+
+//Swagger UI at /docs
+const openApiSpec = YAML.parse(fs.readFileSync(path.join(__dirname, "openapi.yaml"), "utf8"));
+app.use("/docs", swaggerUi.serve, swaggerUi.setup(openApiSpec));
 
 // Every route below this line needs the internal key.
 app.use((req, res, next) => {
@@ -119,4 +127,5 @@ app.use((err, req, res, next) => {
 app.listen(PORT, () => {
     console.log("Search service is running.");
     console.log("Open: http://localhost:" + PORT + "/health");
+    console.log("API docs: http://localhost:" + PORT + "/docs");
 });
