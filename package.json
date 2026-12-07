@@ -1,0 +1,16 @@
+{
+  "name": "DNE_DietaryPlanner",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Nutrition Tracker: React frontend, API gateway and three microservices",
+  "scripts": {
+    "install-all": "npm install && npm install --prefix backend/api-gateway && npm install --prefix backend/search-service && npm install --prefix backend/user-data-service && npm install --prefix backend/ai-service && npm install --prefix frontend",
+    "start": "concurrently --kill-others-on-fail --names gateway,search,user-data,ai,web \"npm start --prefix backend/api-gateway\" \"npm start --prefix backend/search-service\" \"npm start --prefix backend/user-data-service\" \"npm start --prefix backend/ai-service\" \"npm run dev --prefix frontend\"",
+    "lint:api": "redocly lint backend/api-gateway/openapi.yaml backend/search-service/openapi.yaml backend/user-data-service/openapi.yaml backend/ai-service/openapi.yaml",
+    "test": "npm test --prefix backend/ai-service"
+  },
+  "devDependencies": {
+    "@redocly/cli": "^2.87.0",
+    "concurrently": "^10.1.0"
+  }
+}
