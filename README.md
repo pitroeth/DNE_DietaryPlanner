@@ -27,36 +27,35 @@ user confirms what it has suggested before it adds them to the week's plan.
 Our demo video is in docs/DNE_demo.mp4
 
 # Architecture
-| Service | Port | Responsibility | Data owned | Calls | Owner |
-|---|---|---|---|---|---|
-| React Frontend | 5173 | Search, Weekly Planner, Favorites, Preferences, and AI Planner pages | None | API Gateway | Daniel Lala |
-| API Gateway | 4000 | Single public entry. Routes /api/... to the right service, reports health, serves Swagger UI | None | search-service, user-data-service, ai-service | Ethan Pitroff |
-| Search Service | 4001 | Finds foods and returns nutrition per 100 g | SQLite cache (foods, searches) in search-cache.db | USDA FoodData Central API | Ethan Pitroff |
-| User Data Service | 4002 | Favorites, weekly plan, calorie summary, user preferences, recently viewed foods | SQLite (preferences, favorites, plan_entries, recent_views) in user-data.db | search-service `GET /foods/{foodId}` | Ethan Pitroff |
-| AI Service | 4003 | AI agent that proposes a weekly meal plan | None | search-service (3 tools), user-data-service (1 tool), Groq API | Nathan Neighbors |
+Service         | Port      | Responsibility        | Data Owned        | Calls             | Owner
+React Frontend  | 5173      |Search, Weekly Planner,| None              | API Gateway       | Daniel Lala
+                            |Favorites, Preferences,|               
+                            |and AI Planner pages   |               
+
+API Gateway     | 4000      |Single public entry.   | None              |search-service     | Ethan Pitroff
+                            |Routes /api/... to the |                   |user-data-service  |
+                            |right service, reports |                   |ai-service
+                            |health, serves SwaggerUI
+
+Search Service  | 4001      |Finds foods and returns|SQlite cache       |USDA FoodData      | Ethan Pitroff
+                            |nutrition per 100g.    |(foods, searches)  |Central API        |
+                                                    |in search-cache.db |
+
+UserData Service| 4002      |Favorites, weekly plan,|SQLite             |search-service     | Ethan Pitroff
+                            |calorie summary, user  |(preferences,      |GET /foods/{foodId}|
+                            |preferences, recently  |favorites,         |
+                            |viewed foods           |plan_entries,      |
+                                                    |recent_views) in   |    
+                                                    |user-data.db       |      
+
+AI Service      | 4003      |AI agent that proposes | None              |search-service(3 tools) | Nathan Neighbors
+                            |A weekly meal plan     |                   |user-data-service(1 tool)
+                                                                        |Groq API
 
 ![Microservices architecture diagram](docs/diagrams/DNE_microservices.png)
-
 # Data
-search-service (search-cache.db)
-table   | fields
-foods   | foodId(UDSA FDC ID, primary key). name, dataType, category, caloriesPer100g, proteinPer100g,
-        | fatPer100g, carbsPer100g, dietTags (JSON list), cachedAt
 
-searches| term(primary key). foodIds(JSON list), cachedAt
 
-sample foods records:
-[
-  { "foodId": 171477, "name": "Chicken, broilers or fryers, breast, meat only, cooked, roasted", "dataType": "SR Legacy", "category": "Poultry Products", "caloriesPer100g": 165, "proteinPer100g": 31, "fatPer100g": 3.6, "carbsPer100g": 0, "dietTags": ["high-protein"] },
-  { "foodId": 171478, "name": "Chicken, broilers or fryers, breast, meat only, cooked, stewed", "dataType": "SR Legacy", "category": "Poultry Products", "caloriesPer100g": 151, "proteinPer100g": 29, "fatPer100g": 3, "carbsPer100g": 0, "dietTags": ["high-protein"] },
-  { "foodId": 171077, "name": "Chicken, broiler or fryers, breast, skinless, boneless, meat only, raw", "dataType": "SR Legacy", "category": "Poultry Products", "caloriesPer100g": 120, "proteinPer100g": 22.5, "fatPer100g": 2.6, "carbsPer100g": 0, "dietTags": ["high-protein"] }
-]
-
-Because of the rate limits of external APIs, we wanted to cache results so repeated searches don't HAVE to make a call to the external API database
-and bring us closer to a 429 error. SQLite is light weight and doesn't need a server to install, and losing it has no issues because it'll just be
-remade. It's simple and easy to implement.
-
-user-data-service (user-data.db)
 
 
 # API
@@ -64,12 +63,98 @@ user-data-service (user-data.db)
 
 
 
-
 # AI Agent
 
-The AI Planner tab asks the AI to plan meals for a week. All AI code lives in `backend/ai-service` (port 4003). Only this service has the Groq key.
+The AI Planner tab asks the AI to plan meals for a week. All AI code lives in `backend/ai-service` (port 4003). Only this service has the Groq key; the frontend and gateway never see it.
 
-Setup:
+## User task
+The user types a request in plain English, such as *"Plan three high-protein dinners under 600 calories this week"*, and picks a week. The agent looks up real foods from our database, chooses foods and portion sizes for each meal, and returns a plan with calories, macros, daily totals and warnings. The user reviews the proposal on the AI Planner page.
+
+## Sequence diagram
+User → React → Gateway → AI Agent Service → Groq → tool call(s) → our other services → Groq → AI Agent Service → Gateway → React.
+
+![AI agent sequence diagram](docs/diagrams/ai_agent_sequence.png)
+
+The diagram source is in [`docs/diagrams/ai_agent_sequence.mmd`](docs/diagrams/ai_agent_sequence.mmd) (Mermaid).
+
+## Tools
+Each tool calls another service's API with the `x-api-key` header. No tool reads another service's database.
+
+Tool                | Purpose                                                        | Arguments                                                      | Service called
+--------------------|----------------------------------------------------------------|----------------------------------------------------------------|--------------------------------------------
+`search_foods`      | Find specific foods the user mentions (up to 8 results)        | `query` (string, required)                                     | search-service `GET /foods/search?search=`
+`get_recommendations` | Get whole foods that fit a diet, best protein first           | `maxCalories` (int, optional), `diet` (`vegetarian` \| `vegan` \| `high-protein`, optional) | search-service `GET /recommendations`
+`get_food`          | Get one food by ID with nutrition per 100 g                    | `foodId` (int, required)                                       | search-service `GET /foods/{foodId}`
+`get_preferences`   | Read the user's saved calorie goal, diet type and exclusions   | none                                                           | user-data-service `GET /preferences`
+
+## Output schema
+The model is only allowed to return foods, grams and days (`MODEL_OUTPUT_SCHEMA` in `schema.js`):
+
+```json
+{ "summary": "string", "meals": [ { "date": "YYYY-MM-DD", "mealType": "breakfast|lunch|dinner|snack",
+  "items": [ { "foodId": 171477, "grams": 150, "note": "optional short reason" } ] } ] }
+```
+
+The service then fills in names and nutrition from real tool results and returns `RESPONSE_SCHEMA` (also in `backend/ai-service/openapi.yaml`):
+
+Field         | Type     | Meaning
+--------------|----------|---------------------------------------------------------------
+`summary`     | string   | One or two friendly sentences from the model
+`meals`       | array    | `{ date, mealType, totalCalories, items: [{ foodId, name, grams, calories, protein, fat, carbs, note? }] }`
+`dailyTotals` | array    | `{ date, calories }` per planned day
+`warnings`    | string[] | Removed foods, days over the calorie goal, etc.
+`toolsUsed`   | string[] | Names of the tools that ran successfully, in order of first use
+`calorieGoal` | integer  | Goal used (from the request or `get_preferences`), if known
+`aiGenerated` | boolean  | Always `true`, so the UI can label the content as AI-made
+`mode`        | string   | `live` (Groq) or `mock`
+
+## Sample `toolsUsed` trace
+Request: `POST /api/ai/plan` with `{ "message": "Plan 3 high-protein dinners with salmon", "weekStart": "2026-12-06" }`
+
+```json
+{
+  "summary": "Here are three high-protein dinners built around salmon and chicken, each well under your daily goal.",
+  "meals": [
+    { "date": "2026-12-06", "mealType": "dinner", "totalCalories": 532,
+      "items": [
+        { "foodId": 175168, "name": "Fish, salmon, Atlantic, farmed, cooked, dry heat", "grams": 180, "calories": 371, "protein": 39.8, "fat": 22.3, "carbs": 0, "note": "Salmon as requested" },
+        { "foodId": 170379, "name": "Broccoli, cooked, boiled, drained, without salt", "grams": 150, "calories": 53, "protein": 3.6, "fat": 0.6, "carbs": 10.8 },
+        { "foodId": 168880, "name": "Rice, brown, long-grain, cooked", "grams": 88, "calories": 108, "protein": 2.4, "fat": 0.9, "carbs": 22.5 }
+      ] }
+  ],
+  "dailyTotals": [ { "date": "2026-12-06", "calories": 532 } ],
+  "warnings": [],
+  "toolsUsed": ["get_preferences", "get_recommendations", "search_foods"],
+  "calorieGoal": 1800,
+  "aiGenerated": true,
+  "mode": "live"
+}
+```
+(Only the first dinner is shown.) Here the model first read the saved goals, then asked for high-protein building blocks, then searched for "salmon" because the user named it.
+
+## Guardrails
+- **Grounding:** every `foodId` the model returns is checked against foods that came back from a tool in this request; invented foods are removed and listed in `warnings`. Calories and macros are calculated by the service, never written by the model.
+- **Schema validation:** the model's JSON is validated; if it fails, the service asks once more in JSON mode with tools turned off, then returns 502 if it is still invalid. The final response is validated too.
+- **Limits:** tool loop capped at `AI_MAX_STEPS` (default 5) rounds and 4 tool calls per round; message length ≤ 500 characters; up to 10 exclusions; overall timeout `AI_TIMEOUT_MS` (default 25 s) and per-tool timeout `TOOL_TIMEOUT_MS` (default 8 s).
+- **Prompt injection:** the system prompt tells the model to treat the user message and tool results as data, and to return an empty plan for off-topic requests.
+- **Access:** the ai-service rejects any request without the internal `x-api-key`; the Groq key stays on the server and is never logged.
+- **Errors:** Groq 429, timeouts and outages become friendly 429/503 messages; a malformed tool call is retried once.
+- **Calorie check:** a warning is added when a day goes more than 10% over the calorie goal.
+- `AI_MODE=mock` returns a schema-valid plan built from real search-service data without calling Groq (falls back to sample foods if the search-service is down).
+
+## Known limitations
+- The model sometimes ignores parts of a request (e.g. plans fewer meals) or picks odd portion sizes; the service fixes numbers but not taste or meal sense.
+- Plans only use foods in our USDA-based database, so mixed dishes and recipes are not available.
+- Exclusions are passed to the model as text; they are not enforced by code, so an excluded food can still slip through.
+- Results depend on Groq's free-tier rate limits and can take several seconds.
+- There is no user login yet, so `get_preferences` reads the single shared preferences record.
+
+## Ethical considerations
+- **Bias:** USDA data and the model's training lean toward Western foods and portion norms, so plans may not suit every culture or budget. Diet labels (`vegan`, `high-protein`) are simple tags and may be imperfect.
+- **Privacy:** only the typed message, the week's dates and the saved goals are sent to Groq, a third-party provider. Users should not type health conditions or personal details into the prompt.
+- **Overreliance:** the plan is general guidance, not medical or dietetic advice. Every result is labelled AI-generated, shows warnings, and is a suggestion for the user to review, not something applied automatically. People with medical conditions, eating disorders, or very low calorie goals should talk to a professional.
+
+## Setup
 1. In `backend/ai-service`, copy `.env.example` to `.env`.
 2. Set `INTERNAL_API_KEY` to the same value the gateway and search-service use.
 3. Set `GROQ_API_KEY` (from console.groq.com), or set `AI_MODE=mock` to run without a key.
@@ -77,12 +162,7 @@ Setup:
 
 Start the search-service (4001), ai-service (4003) and api-gateway (4000) along with the frontend. The user-data-service is optional for the AI: without it, the AI just can't read saved preferences (send `calorieGoal` / `dietType` in the request instead).
 
-How it works:
-- Tools (each calls another service's API with `x-api-key`): `search_foods`, `get_recommendations`, `get_food` (search-service) and `get_preferences` (user-data-service).
-- The model picks foods and grams. The service checks every `foodId` against real tool results, drops anything invented, and calculates calories itself.
-- Guardrails: tool-loop step limit (`AI_MAX_STEPS`, default 5), message length limit (500), overall timeout (`AI_TIMEOUT_MS`), friendly 429/503 errors.
-- `AI_MODE=mock` returns a schema-valid plan built from real search-service data without calling Groq (falls back to sample foods if the search-service is down).
-- Run the tests with `npm test` in `backend/ai-service` (no Groq key needed).
+Run the tests with `npm test` in `backend/ai-service` (no Groq key needed).
 
 
 # Setup and Run
