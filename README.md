@@ -19,11 +19,40 @@ Recently Viewed | Implemented
 Food Detail Page| Deferred
 User Login      | Deferred
 
+Phase 2 Feedback:
+The grader told us to adjust our AI tool integration; in phase 2 we originally planned it to be just a chat box/recommendation, now it
+actually influences a main feature of the application, the Weekly Planner. It makes a recommendation for meals during the week, and the
+user confirms what it has suggested before it adds them to the week's plan.
+
+Our demo video is in docs/DNE_demo.mp4
+
 # Architecture
+Service         | Port      | Responsibility        | Data Owned        | Calls             | Owner
+React Frontend  | 5173      |Search, Weekly Planner,| None              | API Gateway       | Daniel Lala
+                            |Favorites, Preferences,|               
+                            |and AI Planner pages   |               
 
+API Gateway     | 4000      |Single public entry.   | None              |search-service     | Ethan Pitroff
+                            |Routes /api/... to the |                   |user-data-service  |
+                            |right service, reports |                   |ai-service
+                            |health, serves SwaggerUI
 
+Search Service  | 4001      |Finds foods and returns|SQlite cache       |USDA FoodData      | Ethan Pitroff
+                            |nutrition per 100g.    |(foods, searches)  |Central API        |
+                                                    |in search-cache.db |
 
+UserData Service| 4002      |Favorites, weekly plan,|SQLite             |search-service     | Ethan Pitroff
+                            |calorie summary, user  |(preferences,      |GET /foods/{foodId}|
+                            |preferences, recently  |favorites,         |
+                            |viewed foods           |plan_entries,      |
+                                                    |recent_views) in   |    
+                                                    |user-data.db       |      
 
+AI Service      | 4003      |AI agent that proposes | None              |search-service(3 tools) | Nathan Neighbors
+                            |A weekly meal plan     |                   |user-data-service(1 tool)
+                                                                        |Groq API
+
+![Microservices architecture diagram](docs/diagrams/DNE_microservices.png)
 # Data
 
 
