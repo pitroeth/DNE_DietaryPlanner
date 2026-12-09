@@ -1,0 +1,45 @@
+sequenceDiagram
+    autonumber
+    actor User
+    participant React as React Frontend<br/>(AiPlanner.jsx, :5173)
+    participant Gateway as API Gateway<br/>(:4000)
+    participant AI as AI Agent Service<br/>(ai-service, :4003)
+    participant Groq as Groq API<br/>(llama-3.3-70b-versatile)
+    participant Search as Search Service<br/>(:4001)
+    participant UserData as UserData Service<br/>(:4002)
+
+    User->>React: Types request ("plan 3 high-protein dinners")<br/>and clicks Plan
+    React->>Gateway: POST /api/ai/plan<br/>{ message, weekStart }
+    Gateway->>AI: POST /ai/plan + x-api-key
+    AI->>AI: Check API key and request<br/>(message ≤ 500 chars, valid weekStart)
+
+    AI->>Groq: chat/completions<br/>(system prompt + user message + tool definitions)
+    Groq-->>AI: tool_calls (e.g. get_preferences)
+
+    loop Tool loop (at most AI_MAX_STEPS = 5 rounds, ≤ 4 calls per round)
+        alt get_preferences
+            AI->>UserData: GET /preferences + x-api-key
+            UserData-->>AI: { calorieGoal, dietType, exclusions }
+        else get_recommendations
+            AI->>Search: GET /recommendations?diet=…&maxCalories=… + x-api-key
+            Search-->>AI: foods with nutrition per 100 g
+        else search_foods
+            AI->>Search: GET /foods/search?search=… + x-api-key
+            Search-->>AI: up to 8 foods
+        else get_food
+            AI->>Search: GET /foods/{foodId} + x-api-key
+            Search-->>AI: one food record
+        end
+        AI->>AI: Remember every real foodId (seenFoods)<br/>and add tool name to toolsUsed
+        AI->>Groq: chat/completions + tool results
+        Groq-->>AI: more tool_calls, or final JSON answer
+    end
+
+    Groq-->>AI: { summary, meals: [{ date, mealType, items: [{ foodId, grams }] }] }
+    AI->>AI: Validate against schema (one JSON retry if invalid),<br/>drop invented foodIds, compute calories and macros,<br/>add calorie-goal warnings
+    AI-->>Gateway: 200 { summary, meals, dailyTotals,<br/>warnings, toolsUsed, aiGenerated, mode }
+    Gateway-->>React: 200 plan JSON
+    React-->>User: Shows meals by day, daily totals vs goal,<br/>warnings and the tools the AI used
+
+
+    Note over AI,Groq: Errors (429 rate limit, 503 timeout/unavailable, 502 bad output)<br/>go back through the Gateway as friendly messages
