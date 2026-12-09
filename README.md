@@ -229,9 +229,73 @@ Run the tests with `npm test` in `backend/ai-service` (no Groq key needed).
 # Setup and Run
 You should just need to open a terminal in the project root folder.
 1. run "npm run install-all"
-2. go into each service and copy .env.example into a .env file, and fill them in. Use the same internal API key everywhere.
-3. Run "npm start".
+2. go into each service and copy `.env.example` into `.env`, and fill them in. Use the same internal API key everywhere.
+4. Set `GROQ_API_KEY` (from console.groq.com), or set `AI_MODE=mock` to run without a key.
+5. Run "npm start".
+
+| What | URL | Port |
+|---|---|---|
+| React app | http://localhost:5173 | 5173 |
+| API Gateway (API under `/api`) | http://localhost:4000 | 4000 |
+| Gateway health check | http://localhost:4000/api/health | 4000 |
+| Gateway Swagger UI | http://localhost:4000/docs | 4000 |
+| search-service (internal) | http://localhost:4001 | 4001 |
+| search-service Swagger UI | http://localhost:4001/docs | 4001 |
+| user-data-service (internal) | http://localhost:4002 | 4002 |
+| user-data-service Swagger UI | http://localhost:4002/docs | 4002 |
+| ai-service (internal) | http://localhost:4003 | 4003 |
+| ai-service Swagger UI | http://localhost:4003/docs | 4003 |
+
+How to test main features:
+1. Open http://localhost:5173 and search for "chicken breast" in the search page.
+2. On a result, click Favorite, then check the Favorites page to see it. Click "remove" to delete it.
+3. On a result, set a date and grams, then click "Add to Plan". Check the My Plan page to see it.
+4. Open Preferences, change the calorie goal and diet, and save. Try a goal of 100 to see the validation error.
+5. Open AI Planner, type "plan three dinners this week", and generate a plan. Check the AI-Generated label, the dialy totals, and the "how this was produced" dropdown.
+Save the plan to My Plan and confirm the entries appear.
 
 # Testing
+For the AI service tests, run "npm test" in the terminal.
+Result:
+ℹ tests 10
+ℹ suites 0
+ℹ pass 10
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 115.9584
+
+
+### Manual API tests
+These tests were run with all services started (`npm start`) and `AI_MODE=mock`. Requests go through the API Gateway at `http://localhost:4000`.
+
+| # | Test | Request | Expected | Actual | Result |
+|---|---|---|---|---|---|
+| 1 | Health check | `GET /api/health` | 200, `status` is `ok`, every service is `up` | 200, `status` is `ok`, every service is `up` | Pass |
+| 2 | Search foods | `GET /api/foods/search?search=chicken%20breast` | 200, `count` above 0, each result has `foodId`, `name`, `caloriesPer100g` | 200, `count`=25, results have correct fields | Pass |
+| 3 | Search with no keyword | `GET /api/foods/search` | 400, `{"error":"Missing required query parameter 'search'."}` | 400, `{"error":"Missing required query parameter 'search'."}` | Pass |
+| 4 | Unknown food | `GET /api/foods/1` | 404, `{"error":"Food '1' was not found."}` | 404, `{"error":"Food '1' was not found."}` | Pass |
+| 5 | Add a favorite twice | `POST /api/favorites` with `{"foodId":171477}`, sent two times | First 201 with a `favoriteId`, second 200 with the same favorite | First 201 with a `favoriteId`, second 200 with the same favorite | Pass |
+| 6 | Add a planner entry | `POST /api/plan/entries` with `{"foodId":171477,"date":"2026-12-07","grams":150}` | 201, `calories` is 248 | 201, `calories` is 248 | Pass |
+| 7 | Invalid grams | `POST /api/plan/entries` with `{"foodId":171477,"date":"2026-12-07","grams":0}` | 400, `{"error":"'grams' must be a number between 1 and 10000."}` | 400, `{"error":"'grams' must be a number between 1 and 10000."}` | Pass |
+| 8 | Weekly summary | `GET /api/plan/summary?weekStart=2026-12-06` | 200, `dailyTotals` has 7 dates, `weeklyGoal` is 7 times `calorieGoalPerDay` | 200, `dailyTotals` has 7 dates, `weeklyGoal` is 7 times `calorieGoalPerDay` | Pass |
+| 9 | Invalid calorie goal | `PUT /api/preferences` with `{"calorieGoal":100,"dietType":"vegan"}` | 400, `{"error":"'calorieGoal' must be a whole number between 500 and 10000."}` | 400, `{"error":"'calorieGoal' must be a whole number between 500 and 10000."}` | Pass |
+| 10 | AI plan (mock mode) | `POST /api/ai/plan` with `{"message":"Plan three dinners","weekStart":"2026-12-06"}` | 200, `aiGenerated` is true, `mode` is `mock`, `toolsUsed` is not empty | 200, `aiGenerated` is true, `mode` is `mock`, `toolsUsed` is not empty | True |
+| 11 | AI service down | Stop the ai-service, then `POST /api/ai/plan` | 502, `{"error":"The API Gateway could not reach the ai-service."}`. Search and favorites still work. | 502, `{"error":"The API Gateway could not reach the ai-service."}`. Search and favorites still work. | Pass |
+| 12 | Missing internal key | `GET http://localhost:4001/foods/search?search=egg` with no `x-api-key` | 401, `{"error":"Missing or invalid API key."}` | 401, `{"error":"Missing or invalid API key."}` | Pass |
+
+For running test 11, I did ctrl+c in the main terminal, then manually ran "npm start" in every service terminal except for the AI service, rather than running "npm start" in the
+main project terminal to avoid the ai-service being started by the package.json.
 
 # Team
+Contributions/Service Ownership:
+- Ethan Pitroff: API Gateway, Search Service, User Data Service, README
+- Nathan Neighbors: AI Service, README
+- Daniel Lala: React frontend pages: routing, forms, styling
+
+AI Assistance:
+- Ethan Pitroff: Used Claude to help with external API integration (USDA FoodData Central). Had it help me with formatting my README tables, since I didn't know the proper
+syntax for those. Had it help me with setting up the overall package.json and redocly.yaml by writing the script that is used in package.json to launch all services, since I didn't understand exactly what I needed to write for those and I didn't remember them being covered in a specific lesson/module. Additionally used Claude to help with debugging, specifically with search results not coming out correctly, as well as incorrect error codes while testing. All tests were done by me.
+- Nathan Neighbors:
+- Daniel Lala:

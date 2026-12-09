@@ -16,6 +16,15 @@ const NUTRIENTS = {
     carbs: { ids: [1005], numbers: ["205"] },
 };
 
+//Builds an error that the search-service's error handler turns into a response
+//forgot this function, which made a 404 error turn up as a 500 error
+function makeError(status, message, retryAfter) {
+    const err = new Error(message);
+    err.status = status;
+    err.retryAfter = retryAfter;
+    return err;
+}
+
 //Calls USDA and returns the parsed JSON. Anything that goes wrong is thrown as
 //an error with the status code we want to send back:
 //429 USDA says we have used up the rate limit
