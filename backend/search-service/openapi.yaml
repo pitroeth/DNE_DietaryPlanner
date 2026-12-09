@@ -76,25 +76,6 @@ paths:
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
 
-  /foods/featured:
-    get:
-      tags: [Foods]
-      summary: Get the featured foods
-      description: The top USDA result for six common foods (chicken breast, salmon, greek yogurt, brown rice, lentils, apple).
-      responses:
-        "200":
-          description: Featured foods
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/FoodList"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "429":
-          $ref: "#/components/responses/TooManyRequests"
-        "503":
-          $ref: "#/components/responses/ServiceUnavailable"
-
   /foods/{foodId}:
     get:
       tags: [Foods]

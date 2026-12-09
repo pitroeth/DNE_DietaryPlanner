@@ -6,9 +6,7 @@ const cache = require("./db");
 const usda = require("./usda");
 const SEARCH_CACHE_HOURS = Number(process.env.SEARCH_CACHE_HOURS) || 24;
 
-// Each term is searched for the Featured tab and /recommendations, so we never
-//depend on a hard-coded FDC ID. The first six terms are the featured foods;
-//all of them feed /recommendations
+//Originally meant to be used by the Featured tab, still around for recommended feature that is annoying to comment out
 const STARTER_TERMS = [
     "chicken breast", "salmon", "greek yogurt", "brown rice", "lentils", "apple",
     "egg", "tofu", "oatmeal", "broccoli", "sweet potato", "almonds",
@@ -34,19 +32,20 @@ async function getFood(foodId) {
     return food;
 }
 
-//The foods for the Featured tab: the top result for each of the first six terms
-async function getFeatured() {
-    const lists = await Promise.all(STARTER_TERMS.slice(0, 6).map((term) => searchFoods(term)));
-    const featured = [];
-    for (const list of lists) {
-        if (list.length > 0) {
-            featured.push(list[0]);
-        }
-    }
-    return featured;
-}
+//Originally planned Featured tab, wasn't ever implemented
+//async function getFeatured() {
+//    const lists = await Promise.all(STARTER_TERMS.slice(0, 6).map((term) => searchFoods(term)));
+//    const featured = [];
+//    for (const list of lists) {
+//        if (list.length > 0) {
+//            featured.push(list[0]);
+//        }
+//    }
+//    return featured;
+//}
 
-//The foods /recommendations picks from: the top three results for every term
+//The foods /recommendations picks from, the top three results for every term
+//This feature was planned but never got fully implemented before the deadline
 async function getRecommendationPool() {
     const lists = await Promise.all(STARTER_TERMS.map((term) => searchFoods(term)));
     const pool = new Map();
@@ -54,8 +53,8 @@ async function getRecommendationPool() {
         for (const food of list.slice(0, 3)) {
             pool.set(food.foodId, food);
         }
-    }
+   }
     return Array.from(pool.values());
 }
 
-module.exports = { searchFoods, getFood, getFeatured, getRecommendationPool };
+module.exports = { searchFoods, getFood, getRecommendationPool};

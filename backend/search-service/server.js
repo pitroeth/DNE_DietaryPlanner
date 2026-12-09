@@ -59,10 +59,10 @@ app.get("/foods/search", async (req, res) => {
 });
 
 //GET /foods/featured
-app.get("/foods/featured", async (req, res) => {
-    const results = await foodSource.getFeatured();
-    res.json({ count: results.length, results: results });
-});
+//app.get("/foods/featured", async (req, res) => {
+//    const results = await foodSource.getFeatured();
+//    res.json({ count: results.length, results: results });
+//});
 
 //GET /foods/:foodId
 app.get("/foods/:foodId", async (req, res) => {
