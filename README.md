@@ -87,9 +87,41 @@ across every team member's version. If we had ever fully implemented a login fea
 have been the right choice, but for a simple demo user setup it works perfectly.
 
 # API
+| Method | Path | Service | Purpose |
+|---|---|---|---|
+| GET | `/api/health` | gateway | Shows whether each service is up |
+| GET | `/api/foods/search?search=` | search-service | Search foods by keyword |
+| GET | `/api/foods/{foodId}` | search-service | Get full details for one food |
+| GET | `/api/foods/recent` | user-data-service | List recently viewed foods |
+| POST | `/api/foods/recent` | user-data-service | Record that a food was viewed |
+| GET | `/api/favorites` | user-data-service | List favorites |
+| POST | `/api/favorites` | user-data-service | Save a food to favorites |
+| DELETE | `/api/favorites/{foodId}` | user-data-service | Remove a favorite |
+| GET | `/api/plan?weekStart=` | user-data-service | Get planner entries for one week |
+| POST | `/api/plan/entries` | user-data-service | Add a food to a day |
+| PUT | `/api/plan/entries/{entryId}` | user-data-service | Change an entry's grams or day |
+| DELETE | `/api/plan/entries/{entryId}` | user-data-service | Remove an entry |
+| GET | `/api/plan/summary?weekStart=` | user-data-service | Daily and weekly calories compared with the goal |
+| GET | `/api/preferences` | user-data-service | Get calorie goal, diet type and exclusions |
+| PUT | `/api/preferences` | user-data-service | Save the preferences |
+| POST | `/api/ai/plan` | ai-service | Ask the AI to propose a weekly meal plan |
 
+SwaggerUI (API documentation):
+API Gateway: http://localhost:4000/docs
+search-service: http://localhost:4001/docs 
+user-data-service: http://localhost:4002/docs
+ai-service: http://localhost:4003/docs
 
+The gateway is the only public entry point. When the user saves a favorite, the gateway forwards POST /favorites to the user-data-service,
+which calls the search-service GET /foods/{foodId} (with the internal key) to confirm the food exists and to copy its stats. The search-service
+answers from the SQLite cache if that food is already been searched for or from USDA if not. For an AI plan, the ai-service calls the search-
+service and the user-data-service before building its answer.
 
+lint result:
+npm run lint:api
+...
+Woohoo! Your API descriptions are valid. 🎉
+You have 37 warnings.
 
 # AI Agent
 
