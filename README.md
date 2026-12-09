@@ -39,25 +39,51 @@ Our demo video is in docs/DNE_demo.mp4
 
 # Data
 search-service (search-cache.db)
-table   | fields
-foods   | foodId(UDSA FDC ID, primary key). name, dataType, category, caloriesPer100g, proteinPer100g,
-        | fatPer100g, carbsPer100g, dietTags (JSON list), cachedAt
+| Table | Fields |
+|---|---|
+| foods | foodId, name, dataType, category, caloriesPer100g, proteinPer100g, fatPer100g, carbsPer100g, dietTags, cachedAt |
+| searches | term, foodIds, cachedAt |
 
-searches| term(primary key). foodIds(JSON list), cachedAt
-
-sample foods records:
-[
-  { "foodId": 171477, "name": "Chicken, broilers or fryers, breast, meat only, cooked, roasted", "dataType": "SR Legacy", "category": "Poultry Products", "caloriesPer100g": 165, "proteinPer100g": 31, "fatPer100g": 3.6, "carbsPer100g": 0, "dietTags": ["high-protein"] },
-  { "foodId": 171478, "name": "Chicken, broilers or fryers, breast, meat only, cooked, stewed", "dataType": "SR Legacy", "category": "Poultry Products", "caloriesPer100g": 151, "proteinPer100g": 29, "fatPer100g": 3, "carbsPer100g": 0, "dietTags": ["high-protein"] },
-  { "foodId": 171077, "name": "Chicken, broiler or fryers, breast, skinless, boneless, meat only, raw", "dataType": "SR Legacy", "category": "Poultry Products", "caloriesPer100g": 120, "proteinPer100g": 22.5, "fatPer100g": 2.6, "carbsPer100g": 0, "dietTags": ["high-protein"] }
-]
+Sample foods records:
+| foodId | name | category | caloriesPer100g | proteinPer100g | fatPer100g | carbsPer100g |
+|---|---|---|---|---|---|---|
+| 171477 | Chicken, broilers or fryers, breast, meat only, cooked, roasted | Poultry Products | 165 | 31 | 3.6 | 0 |
+| 171478 | Chicken, broilers or fryers, breast, meat only, cooked, stewed | Poultry Products | 151 | 29 | 3 | 0 |
+| 171077 | Chicken, broiler or fryers, breast, skinless, boneless, meat only, raw | Poultry Products | 120 | 22.5 | 2.6 | 0 |
 
 Because of the rate limits of external APIs, we wanted to cache results so repeated searches don't HAVE to make a call to the external API database
 and bring us closer to a 429 error. SQLite is light weight and doesn't need a server to install, and losing it has no issues because it'll just be
 remade. It's simple and easy to implement.
 
 user-data-service (user-data.db)
+| Table | Fields |
+|---|---|
+| preferences | id, calorieGoal, dietType, exclusions |
+| favorites | favoriteId, foodId, name, caloriesPer100g, savedAt |
+| plan_entries | entryId, foodId, name, caloriesPer100g, date, grams |
+| recent_views | foodId, name, dataType, category, nutrition fields, dietTags, viewedAt |
 
+sample preferences:
+| calorieGoal | dietType | exclusions |
+|---|---|---|
+| 2000 | vegetarian | ["peanuts"] |
+
+Sample favorites:
+| favoriteId | foodId | name | caloriesPer100g |
+|---|---|---|---|
+| 1 | 171477 | Chicken, broilers or fryers, breast, meat only, cooked, roasted | 165 |
+| 2 | 171077 | Chicken, broiler or fryers, breast, skinless, boneless, meat only, raw | 120 |
+
+Sample plan_entries:
+| entryId | foodId | date | grams | calories |
+|---|---|---|---|---|
+| 1 | 171477 | 2026-12-07 | 150 | 248 |
+| 2 | 171077 | 2026-12-08 | 200 | 240 |
+| 3 | 171478 | 2026-12-09 | 180 | 272 |
+
+SQLite was chosen for the user-data-service for similar reasons as the search cache; it's simple, lightweight, and quick to use
+across every team member's version. If we had ever fully implemented a login feature like originally planned it probably wouldn't
+have been the right choice, but for a simple demo user setup it works perfectly.
 
 # API
 
