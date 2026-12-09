@@ -1,22 +1,24 @@
-# DNE_DietaryPlanner
+# Overview
+DNE Dietary Planner
 TCSS 460A group project
-Ethan Pitroff, Daniel Lala, Nathan Neighbors
+Group 3
 
-You will need to open two terminals in VS Code; one in the backend folder, one in the frontend folder
+# Architecture
 
-In backend, run:
-npm install
-npm start
 
-In frontend, run:
-npm install
-npm run dev
 
-Then open http://localhost:5173
-In the search bar, try typing "chicken" or "broccoli". You should have example data appear based on the keyword typed.
-Check the foods temporary data in the backend folder to see all the current options for testing.
 
-## AI Planner (ai-service)
+# Data
+
+
+
+
+# API
+
+
+
+
+# AI Agent
 
 The AI Planner tab asks the AI to plan meals for a week. All AI code lives in `backend/ai-service` (port 4003). Only this service has the Groq key.
 
@@ -34,3 +36,14 @@ How it works:
 - Guardrails: tool-loop step limit (`AI_MAX_STEPS`, default 5), message length limit (500), overall timeout (`AI_TIMEOUT_MS`), friendly 429/503 errors.
 - `AI_MODE=mock` returns a schema-valid plan built from real search-service data without calling Groq (falls back to sample foods if the search-service is down).
 - Run the tests with `npm test` in `backend/ai-service` (no Groq key needed).
+
+
+# Setup and Run
+You should just need to open a terminal in the project root folder.
+1. run "npm run install-all"
+2. go into each service and copy .env.example into a .env file, and fill them in. Use the same internal API key everywhere.
+3. Run "npm start".
+
+# Testing
+
+# Team
