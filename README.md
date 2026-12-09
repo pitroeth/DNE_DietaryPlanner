@@ -1,23 +1,26 @@
 # Overview
-DNE Dietary Planner
-TCSS 460A group project
-Group 3
-Problem Statement: This application will address the problem of people who struggle with trying to lose weight 
+**DNE Dietary Planner**
+
+TCSS 460A group project, Group 3
+
+**Problem Statement:** This application will address the problem of people who struggle with trying to lose weight 
 and trying to locate recipes for low calorie and healthy foods.
-Intended Users: The intended users are people who are trying to lose weight or are trying to maintain a fit body 
+
+**Intended Users:** The intended users are people who are trying to lose weight or are trying to maintain a fit body 
 through eating a healthy diet.
 
-Feature         | Status
-Food Search     | Implemented
-Favorites       | Implemented
-Weekly Planner  | Implemented
-Preferences     | Implemented
-AI Meal Planner | Implemented
-Featured Foods  | Partially Implemented
-Recommendations | Partially Implemented
-Recently Viewed | Implemented
-Food Detail Page| Deferred
-User Login      | Deferred
+| Feature | Status |
+|---|---|
+| Food Search | Implemented |
+| Favorites | Implemented |
+| Weekly Planner | Implemented |
+| Preferences | Implemented |
+| AI Meal Planner | Implemented |
+| Featured Foods | Partially Implemented |
+| Recommendations | Partially Implemented |
+| Recently Viewed | Implemented |
+| Food Detail Page | Deferred |
+| User Login | Deferred |
 
 Phase 2 Feedback:
 The grader told us to adjust our AI tool integration; in phase 2 we originally planned it to be just a chat box/recommendation, now it
