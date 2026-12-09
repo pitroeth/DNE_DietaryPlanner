@@ -27,38 +27,40 @@ user confirms what it has suggested before it adds them to the week's plan.
 Our demo video is in docs/DNE_demo.mp4
 
 # Architecture
-Service         | Port      | Responsibility        | Data Owned        | Calls             | Owner
-React Frontend  | 5173      |Search, Weekly Planner,| None              | API Gateway       | Daniel Lala
-                            |Favorites, Preferences,|               
-                            |and AI Planner pages   |               
-
-API Gateway     | 4000      |Single public entry.   | None              |search-service     | Ethan Pitroff
-                            |Routes /api/... to the |                   |user-data-service  |
-                            |right service, reports |                   |ai-service
-                            |health, serves SwaggerUI
-
-Search Service  | 4001      |Finds foods and returns|SQlite cache       |USDA FoodData      | Ethan Pitroff
-                            |nutrition per 100g.    |(foods, searches)  |Central API        |
-                                                    |in search-cache.db |
-
-UserData Service| 4002      |Favorites, weekly plan,|SQLite             |search-service     | Ethan Pitroff
-                            |calorie summary, user  |(preferences,      |GET /foods/{foodId}|
-                            |preferences, recently  |favorites,         |
-                            |viewed foods           |plan_entries,      |
-                                                    |recent_views) in   |    
-                                                    |user-data.db       |      
-
-AI Service      | 4003      |AI agent that proposes | None              |search-service(3 tools) | Nathan Neighbors
-                            |A weekly meal plan     |                   |user-data-service(1 tool)
-                                                                        |Groq API
+| Service | Port | Responsibility | Data owned | Calls | Owner |
+|---|---|---|---|---|---|
+| React Frontend | 5173 | Search, Weekly Planner, Favorites, Preferences, and AI Planner pages | None | API Gateway | Daniel Lala |
+| API Gateway | 4000 | Single public entry. Routes /api/... to the right service, reports health, serves Swagger UI | None | search-service, user-data-service, ai-service | Ethan Pitroff |
+| Search Service | 4001 | Finds foods and returns nutrition per 100 g | SQLite cache (foods, searches) in search-cache.db | USDA FoodData Central API | Ethan Pitroff |
+| User Data Service | 4002 | Favorites, weekly plan, calorie summary, user preferences, recently viewed foods | SQLite (preferences, favorites, plan_entries, recent_views) in user-data.db | search-service `GET /foods/{foodId}` | Ethan Pitroff |
+| AI Service | 4003 | AI agent that proposes a weekly meal plan | None | search-service (3 tools), user-data-service (1 tool), Groq API | Nathan Neighbors |
 
 ![Microservices architecture diagram](docs/diagrams/DNE_microservices.png)
+
 # Data
+search-service (search-cache.db)
+table   | fields
+foods   | foodId(UDSA FDC ID, primary key). name, dataType, category, caloriesPer100g, proteinPer100g,
+        | fatPer100g, carbsPer100g, dietTags (JSON list), cachedAt
 
+searches| term(primary key). foodIds(JSON list), cachedAt
 
+sample foods records:
+[
+  { "foodId": 171477, "name": "Chicken, broilers or fryers, breast, meat only, cooked, roasted", "dataType": "SR Legacy", "category": "Poultry Products", "caloriesPer100g": 165, "proteinPer100g": 31, "fatPer100g": 3.6, "carbsPer100g": 0, "dietTags": ["high-protein"] },
+  { "foodId": 171478, "name": "Chicken, broilers or fryers, breast, meat only, cooked, stewed", "dataType": "SR Legacy", "category": "Poultry Products", "caloriesPer100g": 151, "proteinPer100g": 29, "fatPer100g": 3, "carbsPer100g": 0, "dietTags": ["high-protein"] },
+  { "foodId": 171077, "name": "Chicken, broiler or fryers, breast, skinless, boneless, meat only, raw", "dataType": "SR Legacy", "category": "Poultry Products", "caloriesPer100g": 120, "proteinPer100g": 22.5, "fatPer100g": 2.6, "carbsPer100g": 0, "dietTags": ["high-protein"] }
+]
+
+Because of the rate limits of external APIs, we wanted to cache results so repeated searches don't HAVE to make a call to the external API database
+and bring us closer to a 429 error. SQLite is light weight and doesn't need a server to install, and losing it has no issues because it'll just be
+remade. It's simple and easy to implement.
+
+user-data-service (user-data.db)
 
 
 # API
+
 
 
 
