@@ -27,32 +27,16 @@ user confirms what it has suggested before it adds them to the week's plan.
 Our demo video is in docs/DNE_demo.mp4
 
 # Architecture
-Service         | Port      | Responsibility        | Data Owned        | Calls             | Owner
-React Frontend  | 5173      |Search, Weekly Planner,| None              | API Gateway       | Daniel Lala
-                            |Favorites, Preferences,|               
-                            |and AI Planner pages   |               
-
-API Gateway     | 4000      |Single public entry.   | None              |search-service     | Ethan Pitroff
-                            |Routes /api/... to the |                   |user-data-service  |
-                            |right service, reports |                   |ai-service
-                            |health, serves SwaggerUI
-
-Search Service  | 4001      |Finds foods and returns|SQlite cache       |USDA FoodData      | Ethan Pitroff
-                            |nutrition per 100g.    |(foods, searches)  |Central API        |
-                                                    |in search-cache.db |
-
-UserData Service| 4002      |Favorites, weekly plan,|SQLite             |search-service     | Ethan Pitroff
-                            |calorie summary, user  |(preferences,      |GET /foods/{foodId}|
-                            |preferences, recently  |favorites,         |
-                            |viewed foods           |plan_entries,      |
-                                                    |recent_views) in   |    
-                                                    |user-data.db       |      
-
-AI Service      | 4003      |AI agent that proposes | None              |search-service(3 tools) | Nathan Neighbors
-                            |A weekly meal plan     |                   |user-data-service(1 tool)
-                                                                        |Groq API
+| Service | Port | Responsibility | Data owned | Calls | Owner |
+|---|---|---|---|---|---|
+| React Frontend | 5173 | Search, Weekly Planner, Favorites, Preferences, and AI Planner pages | None | API Gateway | Daniel Lala |
+| API Gateway | 4000 | Single public entry. Routes /api/... to the right service, reports health, serves Swagger UI | None | search-service, user-data-service, ai-service | Ethan Pitroff |
+| Search Service | 4001 | Finds foods and returns nutrition per 100 g | SQLite cache (foods, searches) in search-cache.db | USDA FoodData Central API | Ethan Pitroff |
+| User Data Service | 4002 | Favorites, weekly plan, calorie summary, user preferences, recently viewed foods | SQLite (preferences, favorites, plan_entries, recent_views) in user-data.db | search-service `GET /foods/{foodId}` | Ethan Pitroff |
+| AI Service | 4003 | AI agent that proposes a weekly meal plan | None | search-service (3 tools), user-data-service (1 tool), Groq API | Nathan Neighbors |
 
 ![Microservices architecture diagram](docs/diagrams/DNE_microservices.png)
+![AI agent sequence diagram](docs/diagrams/ai_agent_sequence.png)
 
 # Data
 search-service (search-cache.db)
@@ -116,8 +100,6 @@ The user types a request in plain English, such as *"Plan three high-protein din
 
 ## Sequence diagram
 User → React → Gateway → AI Agent Service → Groq → tool call(s) → our other services → Groq → AI Agent Service → Gateway → React.
-
-![AI agent sequence diagram](docs/diagrams/ai_agent_sequence.png)
 
 The diagram source is in [`docs/diagrams/ai_agent_sequence.mmd`](docs/diagrams/ai_agent_sequence.mmd) (Mermaid).
 
