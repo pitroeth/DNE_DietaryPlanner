@@ -12,5 +12,8 @@
   "devDependencies": {
     "@redocly/cli": "^2.87.0",
     "concurrently": "^10.1.0"
+  },
+  "dependencies": {
+    "all": "^0.0.0"
   }
 }
