@@ -17,9 +17,9 @@ export default function Layout() {
       </a>
       <header className="site-header">
         <div className="site-header-inner">
-          <NavLink to="/" className="brand" aria-label="DNE Dietary Planner home">
-            <span>DNE Dietary Planner</span>
-          </NavLink>
+        <NavLink to="/" className="brand" aria-label="DNE Dietary Planner home">
+          <img src="/logo.png" alt="DNE Dietary Planner" className="brand-logo" />
+        </NavLink>
           <nav className="tabs" aria-label="Sections">
             {LINKS.map(([to, label]) => (
               <NavLink key={to} to={to} end className={({ isActive }) => (isActive ? "tab active" : "tab")}>
