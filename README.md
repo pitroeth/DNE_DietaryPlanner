@@ -1,6 +1,6 @@
 # Overview
 **DNE Dietary Planner**
-
+![DNE Logo](docs/diagrams/DNE_logo.png)
 TCSS 460A group project, Group 3
 
 **Problem Statement:** This application will address the problem of people who struggle with trying to lose weight 
