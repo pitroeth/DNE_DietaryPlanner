@@ -230,8 +230,7 @@ Run the tests with `npm test` in `backend/ai-service` (no Groq key needed).
 You should just need to open a terminal in the project root folder.
 1. run "npm run install-all"
 2. go into each service and copy `.env.example` into `.env`, and fill them in. Use the same internal API key everywhere.
-3. Set `USDA_API_KEY` (from https://fdc.nal.usda.gov/api-key-signup#top) in the search-service .env. You should get a reply from the sign up immediately.
-4. Set `GROQ_API_KEY` (from console.groq.com) in the ai-service .env, or set `AI_MODE=mock` to run without a key.
+4. Set `GROQ_API_KEY` (from console.groq.com), or set `AI_MODE=mock` to run without a key.
 5. Run "npm start".
 
 | What | URL | Port |
@@ -297,6 +296,5 @@ Contributions/Service Ownership:
 
 AI Assistance:
 - Ethan Pitroff: Used Claude to help with external API integration (USDA FoodData Central, specifically the syntax that it uses and what information I would be receiving back). Had it help me with formatting my README tables, since I didn't know the proper syntax for those. Had it help me with setting up the overall package.json and redocly.yaml by writing the script that is used in package.json to launch all services, since I didn't understand exactly what I needed to write for those and I didn't remember them being covered in a specific lesson/module. Additionally used Claude to help with debugging, specifically with search results not coming out correctly, as well as incorrect error codes while testing. All tests were done by me.
-- Nathan Neighbors:
-- Daniel Lala: I used Claude to help me out with the visuals of the website with React. I would explain to it what I'd want 
-parts of the website to look like and modify the given code to more of what I want and input it into the project.
+- Nathan Neighbors: Used claude to help out with getting the groq AI system working properlly. I had a lot of trouble once i got the code implemented to actaully work with the key and corrected model for it to function without the mock mode so that we could use the actual live feature.
+- Daniel Lala:
