@@ -228,7 +228,7 @@ Run the tests with `npm test` in `backend/ai-service` (no Groq key needed).
 
 # Setup and Run
 You should just need to open a terminal in the project root folder.
-1. run "npm run install-all"
+1. run "npm run install-all" One thing to note, when testing a fresh install of the repo I had to make sure that Visual Studio Installer had actually installed Desktop Development with C++. (modify on "Build Tools", check mark the box for it) This was for better-SQLite3.
 2. go into each service and copy `.env.example` into `.env`, and fill them in. Use the same internal API key everywhere.
 4. Set `GROQ_API_KEY` (from console.groq.com), or set `AI_MODE=mock` to run without a key.
 5. Run "npm start".
