@@ -1,5 +1,6 @@
 # Overview
 **DNE Dietary Planner**
+REPO link: https://github.com/pitroeth/DNE_DietaryPlanner
 ![DNE Logo](docs/diagrams/DNE_logo.png)
 TCSS 460A group project, Group 3
 
