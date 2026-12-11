@@ -297,4 +297,5 @@ Contributions/Service Ownership:
 AI Assistance:
 - Ethan Pitroff: Used Claude to help with external API integration (USDA FoodData Central, specifically the syntax that it uses and what information I would be receiving back). Had it help me with formatting my README tables, since I didn't know the proper syntax for those. Had it help me with setting up the overall package.json and redocly.yaml by writing the script that is used in package.json to launch all services, since I didn't understand exactly what I needed to write for those and I didn't remember them being covered in a specific lesson/module. Additionally used Claude to help with debugging, specifically with search results not coming out correctly, as well as incorrect error codes while testing. All tests were done by me.
 - Nathan Neighbors:
-- Daniel Lala:
+- Daniel Lala: I used Claude to help me out with the visuals of the website with React. I would explain to it what I'd want 
+parts of the website to look like and modify the given code to more of what I want and input it into the project.
