@@ -230,7 +230,8 @@ Run the tests with `npm test` in `backend/ai-service` (no Groq key needed).
 You should just need to open a terminal in the project root folder.
 1. run "npm run install-all"
 2. go into each service and copy `.env.example` into `.env`, and fill them in. Use the same internal API key everywhere.
-4. Set `GROQ_API_KEY` (from console.groq.com), or set `AI_MODE=mock` to run without a key.
+3. Set `USDA_API_KEY` (from https://fdc.nal.usda.gov/api-key-signup#top) in the search-service .env. You should get a reply from the sign up immediately.
+4. Set `GROQ_API_KEY` (from console.groq.com) in the ai-service .env, or set `AI_MODE=mock` to run without a key.
 5. Run "npm start".
 
 | What | URL | Port |
