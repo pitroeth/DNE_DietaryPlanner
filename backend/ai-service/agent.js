@@ -11,7 +11,7 @@ const MAX_TOOL_CALLS_PER_STEP = 4;
 function config() {
     return {
         mode: (process.env.AI_MODE || "live").toLowerCase(),
-        model: process.env.GROQ_MODEL || "llama-3.3-70b-versatile",
+        model: process.env.GROQ_MODEL || "openai/gpt-oss-120b",
         maxSteps: Number(process.env.AI_MAX_STEPS) || 5,
         timeoutMs: Number(process.env.AI_TIMEOUT_MS) || 25000,
     };
